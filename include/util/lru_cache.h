@@ -1,23 +1,3 @@
-// include/util/lru_cache.h
-//
-// YOU IMPLEMENT (this whole file; it is a template). Spec §4.2.
-//
-// A fixed-capacity cache that evicts the Least Recently Used entry.
-// Both get() and put() must be O(1) (expected), so it is built from two
-// structures that point at the same nodes:
-//
-//   std::unordered_map<Key, Node*>   finds a key's node in O(1)
-//   a doubly linked list of Nodes    keeps recency order:
-//        head_ = most recently used ... tail_ = least recently used
-//
-// Rules for this file:
-//   * Write the doubly linked list yourself (Node with prev/next pointers,
-//     new/delete inside this class only). Do NOT use std::list, std::deque
-//     or std::forward_list (don't even #include their headers), or a
-//     std::vector you shift around (spec §7.3).
-//   * std::unordered_map is allowed (and expected) for the key -> Node* index.
-//   * No leaks, no double frees: ASan runs on every test.
-
 #pragma once
 #include <cstddef>
 #include <functional>
