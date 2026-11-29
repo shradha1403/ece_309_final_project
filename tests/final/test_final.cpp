@@ -71,6 +71,10 @@ TEST(lru_evicts_least_recently_used) {
     CHECK(!c.contains("b"));
     CHECK_EQ(c.keys_mru_to_lru(), (std::vector<std::string>{"c", "a"}));
     CHECK_EQ(c.stats().evictions, std::size_t{1});
+    CHECK_EQ(c.stats().hits, std::size_t{1});
+
+    CHECK(c.get("missing") == nullptr);
+    CHECK_EQ(c.stats().misses, std::size_t{1});
 }
 
 // Example 3 (bst): removing a node with two children keeps the tree sorted,
@@ -193,4 +197,290 @@ TEST(index_ranking_and_ties) {
 // Your tests (at least 12 more). Spec §8 lists what they must cover.
 // =========================================================================
 
-int main(int argc, char** argv) { return mt::run_all(argc, argv); }
+
+ // Test 9: testing what happens when k is 0 or bigger than the array
+TEST(heap_top_k_edge_cases) {
+    std::vector<int> nums{4, 9, 1, 7, 3};
+
+    CHECK(top_k(nums, 0).empty());
+    CHECK_EQ(top_k(nums, 10), (std::vector<int>{9, 7, 4, 3, 1}));
+    CHECK_EQ(top_k(nums, 3), (std::vector<int>{9, 7, 4}));
+}
+
+// Test 10: making sure an empty heap throws an error
+TEST(heap_empty_operations) {
+    MinHeap<int> h;
+
+    bool top_failed = false;
+    bool pop_failed = false;
+
+    try {
+        h.top();
+    } catch (const std::out_of_range&) {
+        top_failed = true;
+    }
+
+    try {
+        h.pop();
+    } catch (const std::out_of_range&) {
+        pop_failed = true;
+    }
+
+    CHECK(top_failed);
+    CHECK(pop_failed);
+}
+
+// Test 11: checking that putting the same key again updates its value
+TEST(lru_update_existing) {
+    LruCache<std::string, int> c(2);
+
+    c.put("a", 1);
+    c.put("b", 2);
+    c.put("a", 99);
+
+    const int* value = c.get("a");
+
+    REQUIRE(value != nullptr);
+    CHECK_EQ(*value, 99);
+    CHECK_EQ(c.size(), std::size_t{2});
+    CHECK_EQ(c.stats().evictions, std::size_t{0});
+    CHECK_EQ(c.keys_mru_to_lru(), (std::vector<std::string>{"a", "b"}));
+}
+
+// Test 12: testing the cache with capacity 0 and capacity 1
+TEST(lru_capacity_edges) {
+    LruCache<std::string, int> empty_cache(0);
+
+    empty_cache.put("a", 1);
+
+    CHECK_EQ(empty_cache.size(), std::size_t{0});
+    CHECK(!empty_cache.contains("a"));
+    CHECK(empty_cache.get("a") == nullptr);
+
+    LruCache<std::string, int> small_cache(1);
+
+    small_cache.put("a", 1);
+    small_cache.put("b", 2);
+
+    CHECK(!small_cache.contains("a"));
+    CHECK(small_cache.contains("b"));
+    CHECK_EQ(small_cache.size(), std::size_t{1});
+    CHECK_EQ(small_cache.stats().evictions, std::size_t{1});
+}
+
+// Test 13: making sure erase works for the first, middle, and last nodes
+TEST(lru_erase_positions) {
+    LruCache<std::string, int> c(4);
+
+    c.put("a", 1);
+    c.put("b", 2);
+    c.put("c", 3);
+    c.put("d", 4);
+
+    CHECK(c.erase("d"));
+    CHECK_EQ(c.keys_mru_to_lru(), (std::vector<std::string>{"c", "b", "a"}));
+
+    CHECK(c.erase("b"));
+    CHECK_EQ(c.keys_mru_to_lru(), (std::vector<std::string>{"c", "a"}));
+
+    CHECK(c.erase("a"));
+    CHECK_EQ(c.keys_mru_to_lru(), (std::vector<std::string>{"c"}));
+
+    CHECK(!c.erase("not_here"));
+    CHECK_EQ(c.size(), std::size_t{1});
+}
+
+// Test 14: testing removal when the node is a leaf or only has one child
+TEST(bst_remove_leaf_and_one_child) {
+    MemoryIndex tree;
+
+    for (std::uint64_t id : {50, 30, 70, 20, 40}) {
+        REQUIRE(tree.insert(MemoryRecord{id, "record"}));
+    }
+
+    CHECK(tree.remove(20));
+    CHECK(tree.find(20) == nullptr);
+
+    CHECK(tree.remove(30));
+    CHECK(tree.find(30) == nullptr);
+
+    std::vector<std::uint64_t> ids;
+    tree.for_each_in_order([&](const MemoryRecord& r) {
+        ids.push_back(r.id);
+    });
+
+    CHECK_EQ(ids, (std::vector<std::uint64_t>{40, 50, 70}));
+    CHECK_EQ(tree.size(), std::size_t{3});
+}
+
+// Test 15: checking duplicate ids, tree height, and removing the root
+TEST(bst_root_duplicate_and_height) {
+    MemoryIndex tree;
+
+    for (std::uint64_t id : {50, 30, 70, 20, 40, 60, 80}) {
+        REQUIRE(tree.insert(MemoryRecord{id, "record"}));
+    }
+
+    CHECK_EQ(tree.height(), std::size_t{3});
+
+    CHECK(!tree.insert(MemoryRecord{30, "duplicate"}));
+    CHECK_EQ(tree.size(), std::size_t{7});
+
+    CHECK(tree.remove(50));
+    CHECK(tree.find(50) == nullptr);
+
+    std::vector<std::uint64_t> ids;
+    tree.for_each_in_order([&](const MemoryRecord& r) {
+        ids.push_back(r.id);
+    });
+
+    CHECK_EQ(ids, (std::vector<std::uint64_t>{20, 30, 40, 60, 70, 80}));
+}
+
+// Test 16: checking that system, pinned, and recent messages stay in the context
+TEST(ctx_protected_and_over_budget) {
+    std::vector<ContextItem> items{
+        {Role::System, 5, false},
+        {Role::Tool, 10, false},
+        {Role::Assistant, 8, true},
+        {Role::User, 9, false},
+        {Role::User, 7, false}
+    };
+
+    ContextPlan p = select_context(items, 29, 1);
+
+    CHECK_EQ(p.keep, (std::vector<std::size_t>{0, 2, 3, 4}));
+    CHECK_EQ(p.total_tokens, std::size_t{29});
+    CHECK(!p.over_budget);
+
+    // checking what happens when even the protected messages exceed the budget
+    ContextPlan small = select_context(items, 10, 1);
+
+    CHECK_EQ(small.keep, (std::vector<std::size_t>{0, 2, 4}));
+    CHECK_EQ(small.total_tokens, std::size_t{20});
+    CHECK(small.over_budget);
+}
+
+// Test 17: testing the different decisions each policy can return
+TEST(pol_individual_policy_decisions) {
+    CommandRequest req;
+    req.program = "git";
+    req.args = {"status"};
+
+    AllowlistPolicy allowlist({"git", "ls"});
+    CHECK(allowlist.evaluate(req).kind == Decision::Kind::Allow);
+
+    req.program = "python";
+    CHECK(allowlist.evaluate(req).kind == Decision::Kind::Deny);
+
+    ArgumentPatternPolicy patterns({"rm -rf", ";"});
+
+    req.program = "rm";
+    req.args = {"-rf", "/"};
+    CHECK(patterns.evaluate(req).kind == Decision::Kind::Deny);
+
+    req.program = "git";
+    req.args = {"status"};
+    CHECK(patterns.evaluate(req).kind == Decision::Kind::Allow);
+
+    ConfirmPolicy confirm({"python", "sudo"});
+
+    CHECK(confirm.evaluate(req).kind == Decision::Kind::Allow);
+
+    req.program = "python";
+    CHECK(confirm.evaluate(req).kind == Decision::Kind::Ask);
+}
+
+// Test 18: making sure a policy chain still works when another chain is inside it
+TEST(pol_nested_chain) {
+    CommandRequest req;
+    req.program = "git";
+
+    PolicyChain empty;
+    Decision empty_result = empty.evaluate(req);
+
+    CHECK(empty_result.kind == Decision::Kind::Deny);
+    CHECK_EQ(empty_result.policy, std::string("chain"));
+
+    PolicyChain inner;
+    REQUIRE(inner.add(
+        std::make_unique<FixedPolicy>(Decision::Kind::Deny, "leaf_deny")));
+
+    PolicyChain outer;
+    REQUIRE(outer.add(std::make_unique<FixedPolicy>(
+        Decision::Kind::Allow, "outer_allow")));
+    REQUIRE(outer.add(std::make_unique<PolicyChain>(std::move(inner))));
+
+    Decision result = outer.evaluate(req);
+
+    CHECK(result.kind == Decision::Kind::Deny);
+    CHECK_EQ(result.policy, std::string("leaf_deny"));
+}
+
+// Test 19: checking the errors for missing skills and circular dependencies
+TEST(graph_missing_and_cycles) {
+    std::vector<std::string> order;
+    std::string error;
+
+    DepGraph missing;
+    REQUIRE(missing.add_node("app"));
+    REQUIRE(missing.add_edge("app", "not_installed"));
+
+    CHECK(!missing.order_from("app", &order, &error));
+    CHECK_EQ(error, std::string("missing: not_installed (required by app)"));
+
+    DepGraph self;
+    REQUIRE(self.add_node("a"));
+    REQUIRE(self.add_edge("a", "a"));
+
+    CHECK(!self.order_from("a", &order, &error));
+    CHECK_EQ(error, std::string("cycle: a -> a"));
+
+    DepGraph cycle;
+    for (const char* name : {"a", "b", "c"}) {
+        REQUIRE(cycle.add_node(name));
+    }
+
+    REQUIRE(cycle.add_edge("a", "b"));
+    REQUIRE(cycle.add_edge("b", "c"));
+    REQUIRE(cycle.add_edge("c", "a"));
+
+    CHECK(!cycle.order_from("a", &order, &error));
+    CHECK_EQ(error, std::string("cycle: a -> b -> c -> a"));
+}
+
+// Test 20: checking that dependents come back in the right order
+TEST(graph_dependents_order) {
+    DepGraph graph;
+
+    for (const char* name : {"core", "alpha", "beta", "gamma", "delta", "epsilon"}) {
+        REQUIRE(graph.add_node(name));
+    }
+
+    REQUIRE(graph.add_edge("alpha", "core"));
+    REQUIRE(graph.add_edge("beta", "core"));
+    REQUIRE(graph.add_edge("gamma", "alpha"));
+    REQUIRE(graph.add_edge("delta", "beta"));
+    REQUIRE(graph.add_edge("epsilon", "gamma"));
+
+    CHECK_EQ(
+        graph.dependents("core"),
+        (std::vector<std::string>{"alpha", "beta", "delta", "gamma", "epsilon"}));
+}
+
+// Test 21: checking that the same word isn't added twice for one document
+TEST(index_duplicate_postings) {
+    SkillIndex ix;
+
+    ix.add(1, "python python python");
+    ix.add(2, "python scripting");
+
+    REQUIRE(ix.postings("python") != nullptr);
+
+    CHECK_EQ(*ix.postings("python"),
+             (std::vector<std::size_t>{1, 2}));
+}
+
+int main(int argc, char** argv) {
+    return mt::run_all(argc, argv);
+}
