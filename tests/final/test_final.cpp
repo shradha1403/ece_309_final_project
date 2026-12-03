@@ -24,6 +24,13 @@
 // write_skill, FixedPolicy, ScriptedConfirmer, LinesInput, StringOutput,
 // parse_ok, args1. ManualClock is in policy/policy.h.
 
+#include <algorithm>
+#include <chrono>
+#include <functional>
+#include <iostream>
+#include <random>
+#include <numeric>
+
 #include "../mini_test.h"
 #include "../test_helpers.h"
 
@@ -479,6 +486,132 @@ TEST(index_duplicate_postings) {
 
     CHECK_EQ(*ix.postings("python"),
              (std::vector<std::size_t>{1, 2}));
+}
+
+TEST(heap_random_data_measurement) {
+    std::mt19937 rng(42);
+    std::uniform_int_distribution<int> dist(-1000000, 1000000);
+
+    std::vector<int> numbers(100000);
+    for (int& number : numbers) {
+        number = dist(rng);
+    }
+
+    auto sorted = numbers;
+
+    auto start = std::chrono::steady_clock::now();
+    auto best = top_k(numbers, 10);
+    auto end = std::chrono::steady_clock::now();
+
+    double heap_ms = std::chrono::duration<double, std::milli>(
+        end - start).count();
+
+    start = std::chrono::steady_clock::now();
+    std::sort(sorted.begin(), sorted.end(), std::greater<int>{});
+    end = std::chrono::steady_clock::now();
+
+    double sort_ms = std::chrono::duration<double, std::milli>(
+        end - start).count();
+
+    sorted.resize(10);
+    CHECK_EQ(best, sorted);
+
+    std::cout << "\nHeap measurements:\n";
+    std::cout << "top_k: " << heap_ms << " ms\n";
+    std::cout << "Full sort: " << sort_ms << " ms\n";
+}
+
+TEST(bst_height_measurement) {
+    MemoryIndex sequential;
+    MemoryIndex shuffled;
+
+    std::vector<std::uint64_t> ids(1000);
+    std::iota(ids.begin(), ids.end(), 1);
+
+    for (auto id : ids) {
+        REQUIRE(sequential.insert(MemoryRecord{id, "record"}));
+    }
+
+    std::mt19937 rng(42);
+    std::shuffle(ids.begin(), ids.end(), rng);
+
+    for (auto id : ids) {
+        REQUIRE(shuffled.insert(MemoryRecord{id, "record"}));
+    }
+
+    CHECK_EQ(sequential.size(), std::size_t{1000});
+    CHECK_EQ(shuffled.size(), std::size_t{1000});
+
+    std::cout << "\nBST measurements:\n";
+    std::cout << "Sequential height: " << sequential.height() << '\n';
+    std::cout << "Shuffled height: " << shuffled.height() << '\n';
+}
+
+TEST(index_search_measurement) {
+    const std::vector<std::string> topics{
+        "python", "network", "security", "database",
+        "linux", "memory", "testing", "debugging"
+    };
+
+    const std::vector<std::string> queries{
+        "python security",
+        "network linux",
+        "database testing",
+        "memory debugging",
+        "security network"
+    };
+
+    for (std::size_t count : {100u, 1000u, 5000u}) {
+        SkillIndex index;
+        std::vector<std::string> docs;
+
+        std::mt19937 rng(42);
+        std::uniform_int_distribution<std::size_t> pick(
+            0, topics.size() - 1);
+
+        for (std::size_t id = 0; id < count; ++id) {
+            std::string doc = topics[pick(rng)] + " " +
+                              topics[pick(rng)] + " " +
+                              topics[pick(rng)];
+
+            docs.push_back(doc);
+            index.add(id, doc);
+        }
+
+        double indexed_us = 0;
+        double linear_us = 0;
+        int runs = 0;
+
+        for (int repeat = 0; repeat < 20; ++repeat) {
+            for (const auto& query : queries) {
+                auto start = std::chrono::steady_clock::now();
+                auto indexed = index.search(query, 10);
+                auto end = std::chrono::steady_clock::now();
+
+                indexed_us +=
+                    std::chrono::duration<double, std::micro>(
+                        end - start).count();
+
+                start = std::chrono::steady_clock::now();
+                auto linear = linear_search(docs, query, 10);
+                end = std::chrono::steady_clock::now();
+
+                linear_us +=
+                    std::chrono::duration<double, std::micro>(
+                        end - start).count();
+
+                CHECK_EQ(indexed, linear);
+                ++runs;
+            }
+        }
+
+        std::cout << "\nIndex measurements (" << count
+                  << " documents):\n";
+        std::cout << "Indexed: " << indexed_us / runs
+                  << " us/query\n";
+        std::cout << "Linear: " << linear_us / runs
+                  << " us/query\n";
+    }
 }
 
 int main(int argc, char** argv) {
