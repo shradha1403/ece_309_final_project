@@ -1,0 +1,26 @@
+name: Linux Verification
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  linux-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DUSE_P2_REFERENCE=ON \
+            -DUSE_P3_REFERENCE=ON \
+            -DMH_WERROR=ON \
+            -DMH_SANITIZE=ON
+
+      - name: Build
+        run: cmake --build build -j2
+
+      - name: Run tests
+        run: ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build --output-on-failure
