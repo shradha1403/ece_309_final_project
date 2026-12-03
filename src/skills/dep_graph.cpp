@@ -127,6 +127,9 @@ bool DepGraph::order_from(const std::string& root,
             return true;
         };
 
+	if(out){
+		out->clear();
+	}
     return dfs(root);
 }
 
