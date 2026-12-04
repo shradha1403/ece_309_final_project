@@ -1,12 +1,11 @@
 # Final Project Design Log
 
 **Author:** Shradha Bhatia
-
 **P2 code used:** My own
 
 **P3 code used:** Instructor reference
 
-**Tools used:** ChatGPT and Claude for explanations of data structures, algorithm complexity, compiler errors, debugging, implementation suggestions, test development, and organizing. CMake and CTest for building and testing, and Git and GitHub for version control.
+**Tools used:** I used ChatGPT and Claude as study help. They explained data structure concepts and algorithm complexity, explained compiler errors, helped me debug my own code, and reviewed code I had already written. They also suggested ideas for test cases, but I wrote all of the code and tests myself and wrote this design log myself. I also used CMake and CTest to build and test, and Git and GitHub for version control.
 
 ## 1. LRU cache: why get and put are O(1)
 
