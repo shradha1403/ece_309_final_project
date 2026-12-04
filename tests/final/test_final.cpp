@@ -456,6 +456,24 @@ TEST(graph_missing_and_cycles) {
     CHECK_EQ(error, std::string("cycle: a -> b -> c -> a"));
 }
 
+TEST(graph_simple_chain) {
+    DepGraph chain;
+    std::vector<std::string> order;
+    std::string error;
+
+    REQUIRE(chain.add_node("a"));
+    REQUIRE(chain.add_node("b"));
+    REQUIRE(chain.add_node("c"));
+
+    REQUIRE(chain.add_edge("a", "b"));
+    REQUIRE(chain.add_edge("b", "c"));
+
+    REQUIRE(chain.order_from("a", &order, &error));
+
+    std::vector<std::string> expected = {"c", "b", "a"};
+    CHECK(order == expected);
+}
+
 // Test 20: checking that dependents come back in the right order
 TEST(graph_dependents_order) {
     DepGraph graph;
