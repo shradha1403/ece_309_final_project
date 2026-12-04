@@ -4,9 +4,11 @@
 
 **Tools used:** I used ChatGPT and Claude as study aides. These study aids would explain data structures and their associated algorithms. The two would explain the complexity of the algorithm, explain the compilation issues, and help me figure out why my code would not compile. The tools would explain my own code, review code that I had written before, and also help generate ideas for possible test cases. While the AI tools would give me suggestions, all of the code and the tests were written by me. I used CMake and CTest for building and testing, Git and GitHub for version control.
 
+All timings were measured on macOS in the default build.
+
 ## 1. LRU cache: why get and put are O(1)
 
-A hash map provides fast lookups, while a doubly linked list maintains recency order. Combining them avoids having to search through the list.
+A hash map provides fast lookups, while a doubly linked list maintains recency order. 
 
 Consider a list starting with A, followed by B, C and D. When calling `get(C)`, B's `next` points to D and D's `prev` points to B. C's `prev` becomes null, C's `next` points to A, A's `prev` points to C, and `head_` points to C. The tail stays the same.
 
@@ -26,7 +28,7 @@ For 100,000 elements with k = 10, top_k took 5.05767 ms while a full sort took 4
 
 The main limitation of an unbalanced BST is that its performance depends on the insertion order and not just how many records are stored. In both experiments, there were 1,000 IDs. When the IDs were inserted sequentially, the tree grew to a height of 1,000 because every new node was added to the right of the previous one. When the insertion order was shuffled, the height dropped to 21.
 
-This affects `find()` because searching through the sequential tree could require visiting every node, making the worst-case time complexity O(n). This matters for a memory index because IDs are often assigned in increasing order. An AVL tree would solve this problem by maintaining balance during insertions and deletions, keeping the search time O(log n).
+This affects `find()` because searching through the sequential tree could require visiting every node, making the worst-case time complexity O(n). An AVL tree would solve this problem by maintaining balance during insertions and deletions, keeping the search time O(log n).
 
 ## 4. Three colors in DFS
 
@@ -48,12 +50,10 @@ A linear scan reads and tokenizes every document for each query, while an invert
 
 The speedup increased from 7.32 times to 11.48 times. When the number of documents increased by 50 times, the index search time increased by about 31 times, showing that it still grows but more slowly than the linear scan in these experiments.
 
-Although I did not measure index construction time or memory usage, the extra storage seems like a reasonable trade-off for a skill library that is searched repeatedly.
-
 ## 6. Threat model
 
 The default policy chain determines whether a command is allowed to execute. ArgumentPatternPolicy blocks prohibited patterns, AllowlistPolicy blocks unapproved executables, ConfirmPolicy requires approval for certain commands, and RateLimitPolicy prevents excessive requests. However, the policy chain checks the command rather than what the program does internally. An allowed python3 script could delete files even if a direct deletion command would be blocked. This is why the policy chain should be one layer of defense alongside sandboxing and operating system controls.
 
 ## 7. What I would design differently
 
-One thing I would change is using an AVL tree instead of an unbalanced BST for the memory index. The difference between the heights of 1,000 and 21 in my experiments shows how much insertion order can affect performance. Although AVL balancing would make insertion and deletion more complicated, I think the extra work would be worth it for more consistent search performance. I would also compare the search times of both trees to see how much of a difference balancing actually makes.
+One thing I would change is using an AVL tree instead of an unbalanced BST for the memory index. The difference between the heights of 1,000 and 21 in my experiments shows how much insertion order can affect performance. Although AVL balancing would make insertion and deletion more complicated, I think the extra work would be worth it for more consistent search performance.
