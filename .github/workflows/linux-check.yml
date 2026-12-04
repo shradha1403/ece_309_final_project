@@ -7,15 +7,12 @@ on:
 jobs:
   linux-test:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
       - name: Configure
         run: |
           cmake -S . -B build \
-            -DUSE_P2_REFERENCE=OFF \
-            -DUSE_P3_REFERENCE=ON \
             -DMH_WERROR=ON \
             -DMH_SANITIZE=ON
 
