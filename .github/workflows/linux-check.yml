@@ -14,7 +14,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S . -B build \
-            -DUSE_P2_REFERENCE=ON \
+            -DUSE_P2_REFERENCE=OFF \
             -DUSE_P3_REFERENCE=ON \
             -DMH_WERROR=ON \
             -DMH_SANITIZE=ON
